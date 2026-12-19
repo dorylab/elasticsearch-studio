@@ -8,6 +8,16 @@ Browse indexes, inspect mappings and settings, and use Query DSL and aggregation
 
 ![Elasticsearch Studio](docs/workspace.png)
 
+## Workflows
+
+- Inspect documents, mappings and responses in `react-json-tree` or use Dory’s read-only Monaco JSON viewer for folding and search (Ctrl/Cmd + F). Query DSL uses the same editor with syntax checks, field and operator suggestions, and Ctrl/Cmd + Enter to run.
+- In Discover, select `logs-production`, split the timeline by `service`, drag across a peak, and select a field to inspect frequent or missing values. Choose a cell to include or exclude a value. Open a document to follow a trace or inspect a two-minute window. Without a time field, browse and filter directly.
+- Open Search Lab on `products`. Adjust the weights for `title` and `description` and compare the first 20 hits on a shared point-in-time snapshot. Select a rank to explain a document against the current query. Explanations are available on individual indices. Text analysis depends on the granted privileges.
+- Build an aggregation, then select a bucket to open matching documents. Use **Open in DSL** to fork a visual query without losing its filters. Run Profile explicitly to inspect timing by shard. This replays the query with extra overhead.
+- Tabs and history last for the session. Save named queries and favorites in Dory's personal connection storage (64 KiB total). Keep secrets out of queries. The host controls export of the current page or aggregations to CSV, JSON and JSONL.
+
+Cluster health, nodes, shards and index metadata require compatible read permissions. Preview simulates supported interactions using synthetic data. It does not reproduce the Elasticsearch scorer or the complete DSL. The last eight pages remain available while browsing a live cursor.
+
 ## Installation
 
 Use a Dory build with remote API v2. In App Center install the matching `local.*.doryapp` from `dist/local` and approve the reviewed native driver. On Desktop, create and test a connection. On self-hosted Web, a platform administrator configures the source under Remote data sources and assigns it to an organization. Members select the assigned source.

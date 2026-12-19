@@ -22,3 +22,58 @@ test('reject arbitrary requests and embedded scripts', () => {
         expect(() => query(body)).toThrow();
     expect(query({ query: { match_all: {} } }).size).toBe(50);
 });
+
+test('bounded read only diagnostics, snapshot pagination and ranking', async () => {
+    const s = new AbortController().signal;
+    const conn = await open(config, s);
+    const invoke = (method: string, args: Record<string, unknown> = {}) => conn.invoke!({ method, args }, s);
+    const index = 'logs-production';
+    try {
+        for (const method of ['clusterHealth', 'clusterNodes', 'clusterShards']) expect(await invoke(method)).toBeTruthy();
+        expect(await invoke('fieldCaps', { index })).toMatchObject({ fields: { '@timestamp': { date: { aggregatable: true } } } });
+        const result = await invoke('search', { index, body: { size: 20, aggs: { services: { terms: { field: 'service' } } } } });
+        expect(result).toMatchObject({ cursor: expect.any(String), aggregations: { services: { buckets: expect.any(Array) } } });
+        const cursor = (result as { cursor: string }).cursor;
+        expect(await invoke('nextPage', { cursor })).toMatchObject({
+            rows: expect.arrayContaining([expect.objectContaining({ _id: '21' })]),
+            aggregations: undefined,
+        });
+        await invoke('closeCursor', { cursor });
+        await expect(invoke('nextPage', { cursor })).rejects.toThrow('CURSOR_EXPIRED');
+        const variant = (fields: string[]) => ({
+            query: { multi_match: { query: 'wireless headphones', fields } },
+            highlight: { fields: { title: {} } },
+        });
+        const a = variant(['title^3', 'description']),
+            b = variant(['title', 'description^3']);
+        const pair = (await invoke('compareSearch', { index: 'products', a, b })) as {
+            a: { rows: { _id: string; highlight?: unknown }[] };
+            b: { rows: { _id: string }[] };
+        };
+        expect(pair.a.rows).toHaveLength(20);
+        expect(pair.a.rows[0].highlight).toBeTruthy();
+        expect(pair.b.rows.map((h) => h._id)).not.toEqual(pair.a.rows.map((h) => h._id));
+        expect(await invoke('explainHit', { index: 'products', query: a.query, id: pair.a.rows[0]._id })).toMatchObject({ matched: true });
+        expect(await invoke('analyzeText', { index: 'products', field: 'title', text: 'Travel speaker' })).toMatchObject({
+            tokens: [{ token: 'travel' }, { token: 'speaker' }],
+        });
+        expect(await invoke('profileSearch', { index, body: { query: { match_all: {} } } })).toHaveProperty('profile.shards');
+        for (const [method, args] of [
+            ['fieldCaps', { index: '*' }],
+            ['fieldCaps', { index: '' }],
+            ['fieldCaps', { index: '_all' }],
+            ['fieldCaps', { index: 'a,b' }],
+            ['profileSearch', { index, body: { script_fields: {} } }],
+            ['profileSearch', { index, body: { path: '/_bulk' } }],
+            ['compareSearch', { index, a, b: { query: { script: {} } } }],
+            ['compareSearch', { index, a, b: { size: 210 } }],
+            ['analyzeText', { index, field: 'title', text: 'x'.repeat(2049) }],
+            ['explainHit', { index, query: { match_all: {} }, id: '../../_settings' }],
+            ['explainHit', { index, query: { script: {} }, id: '1' }],
+            ['deleteDocument', { index }],
+        ] as const)
+            await expect(invoke(method, args)).rejects.toThrow();
+    } finally {
+        await conn.close();
+    }
+});

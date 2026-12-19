@@ -8,6 +8,16 @@ Explora índices, asignaciones y ajustes. Ejecuta Query DSL y agregaciones. Usa 
 
 ![Elasticsearch Studio](docs/workspace.png)
 
+## Flujos de trabajo
+
+- Explora documentos, asignaciones y respuestas con `react-json-tree`. La vista JSON de solo lectura usa el editor Monaco de Dory, con plegado y búsqueda mediante Ctrl/Cmd + F. Query DSL usa el mismo editor con validación de sintaxis, sugerencias de campos y operadores y ejecución mediante Ctrl/Cmd + Enter.
+- En Explorar, abre `logs-production`, divide el gráfico por `service`, arrastra para ampliar y selecciona un campo para examinar sus valores o ausencias. Filtra desde las celdas y abre los detalles para seguir una traza o ver los eventos cercanos. Los datos sin fecha se exploran directamente.
+- Compara en el laboratorio los 20 primeros resultados de `products` en una misma instantánea PIT cambiando los pesos de `title` y `description`. Pulsa la posición para explicar la puntuación actual en un índice. El análisis de texto requiere permisos específicos.
+- Selecciona un grupo de una agregación para ver sus documentos. **Abrir en DSL** crea una copia editable. El perfil manual repite la búsqueda con una sobrecarga adicional y desglosa el tiempo por fragmento.
+- Las pestañas y el historial duran una sesión. Dory guarda las vistas y los favoritos por conexión en 64 KiB. Evita guardar secretos. La aplicación anfitriona controla la exportación de la página actual o de las agregaciones en CSV, JSON y JSONL.
+
+El estado del clúster, los nodos, los fragmentos y los metadatos requieren permisos de lectura. La vista previa simula las consultas con datos sintéticos y no implementa todo el motor DSL. El cursor conserva las ocho páginas más recientes para volver atrás.
+
 ## Instalación
 
 Usa Dory con la API remota v2. En el centro de aplicaciones instala el archivo `local.*.doryapp` de `dist/local` correspondiente a la plataforma y aprueba el controlador tras revisarlo. En Desktop crea y prueba la conexión. En Web autohospedada el administrador configura la fuente remota y la asigna a una organización. Los miembros seleccionan la fuente asignada.

@@ -1,3 +1,4 @@
+import { sample } from './sample';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
@@ -8,6 +9,7 @@ export { hello } from './features';
 
 const blocked = new Set([
     'script',
+    'wrapper',
     'script_fields',
     'script_score',
     'scripted_metric',
@@ -50,9 +52,12 @@ export function query(value: unknown): Row & { size: number; sort: unknown[] } {
 function resource(index: unknown) {
     valid(
         typeof index === 'string' &&
+            index.length > 0 &&
             index.length <= 255 &&
             !/[\\\/,:*?#%\s]/.test(index) &&
             !index.startsWith('_') &&
+            !index.startsWith('-') &&
+            !index.startsWith('+') &&
             index !== '.' &&
             index !== '..',
     );
@@ -112,7 +117,7 @@ async function transport({ remote: o }: RemoteConfig) {
                                             ? 'AUTH_FAILED'
                                             : status === 403
                                               ? 'FORBIDDEN'
-                                              : status === 404
+                                              : status === 404 && path === '/_search' && !!data?.pit
                                                 ? 'CURSOR_EXPIRED'
                                                 : status === 408 || status === 504
                                                   ? 'QUERY_TIMEOUT'
@@ -121,6 +126,7 @@ async function transport({ remote: o }: RemoteConfig) {
                                 );
                             try {
                                 const out: unknown = JSON.parse(Buffer.concat(parts).toString());
+                                if (Array.isArray(out) && path.startsWith('/_cat/')) return resolve({ rows: out });
                                 valid(record(out));
                                 resolve(out);
                             } catch {
@@ -151,7 +157,7 @@ export const test: AppDriver<RemoteConfig>['test'] = async (config, signal) => {
 type State = { id: string; body: ReturnType<typeof query>; after?: unknown[]; timer?: NodeJS.Timeout; busy?: boolean };
 export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Promise<DriverConnection> => {
     signal.throwIfAborted();
-    const send = config.preview ? sample : await transport(config);
+    const send = config.preview ? sample() : await transport(config);
     const cursors = new Map<string, State>();
     async function release(key: string) {
         const c = cursors.get(key);
@@ -232,6 +238,33 @@ export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Pro
         cursors.set(key, { id: pit.id, body });
         return page(key, s);
     }
+    // Both variants must see one immutable snapshot. ES can replace pit_id after each search.
+    async function compare(index: unknown, a: unknown, b: unknown, s: AbortSignal) {
+        const variants = [query(a), query(b)];
+        valid(variants.every((v) => !v.aggs && !v.aggregations));
+        const pit = await send('POST', resource(index) + '/_pit?keep_alive=90s', s);
+        valid(typeof pit.id === 'string');
+        let id = pit.id;
+        try {
+            const results = [];
+            for (const body of variants) {
+                s.throwIfAborted();
+                const result = await send('POST', '/_search', s, { ...body, size: 20, sort: ['_score'], pit: { id, keep_alive: '90s' } });
+                if (typeof result.pit_id === 'string') id = result.pit_id;
+                valid(record(result.hits) && Array.isArray(result.hits.hits));
+                results.push({
+                    rows: result.hits.hits,
+                    total: result.hits.total,
+                    took: result.took,
+                    shards: result._shards,
+                    timedOut: result.timed_out,
+                });
+            }
+            return bounded({ a: results[0], b: results[1] });
+        } finally {
+            await send('DELETE', '/_pit', AbortSignal.timeout(1500), { id }).catch(() => {});
+        }
+    }
     const mapping = (name: unknown, s: AbortSignal) => send('GET', resource(name) + '/_mapping', s);
     return {
         capabilities: () => features,
@@ -269,6 +302,48 @@ export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Pro
                     return bounded(await mapping(args.index, s));
                 case 'getSettings':
                     return bounded(await send('GET', resource(args.index) + '/_settings', s));
+                case 'clusterHealth':
+                    return bounded(await send('GET', '/_cluster/health', s));
+                case 'clusterNodes':
+                    return bounded(
+                        await send(
+                            'GET',
+                            '/_cat/nodes?format=json&bytes=b&h=name,node.role,master,heap.percent,cpu,disk.used,disk.avail',
+                            s,
+                        ),
+                    );
+                case 'clusterShards':
+                    return bounded(await send('GET', '/_cat/shards?format=json&bytes=b&h=index,shard,prirep,state,docs,store,node', s));
+                case 'fieldCaps':
+                    return bounded(await send('GET', resource(args.index) + '/_field_caps?fields=*', s));
+                case 'compareSearch':
+                    return compare(args.index, args.a, args.b, s);
+                case 'explainHit': {
+                    const { id } = args;
+                    valid(typeof id === 'string' && id.length > 0 && id.length <= 512 && id !== '.' && id !== '..' && !/[\\/]/.test(id));
+                    valid(record(args.query));
+                    const body = query({ query: args.query });
+                    return bounded(
+                        await send('POST', resource(args.index) + '/_explain/' + encodeURIComponent(id), s, { query: body.query }),
+                    );
+                }
+                case 'analyzeText': {
+                    const { field, text } = args;
+                    valid(
+                        typeof field === 'string' &&
+                            field.length > 0 &&
+                            field.length <= 1024 &&
+                            typeof text === 'string' &&
+                            text.length > 0 &&
+                            text.length <= 2048,
+                    );
+                    return bounded(await send('POST', resource(args.index) + '/_analyze', s, { field, text }));
+                }
+                case 'profileSearch': {
+                    const body = query(args.body);
+                    const result = await send('POST', resource(args.index) + '/_search', s, { ...body, profile: true });
+                    return bounded({ profile: result.profile, took: result.took, timedOut: result.timed_out, shards: result._shards });
+                }
                 case 'search':
                     return search(args.index, args.body, s);
                 case 'nextPage':
@@ -284,28 +359,3 @@ export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Pro
         },
     };
 };
-
-async function sample(method: string, path: string, s: AbortSignal, body?: Row): Promise<Row> {
-    s.throwIfAborted();
-    const names = ['logs-production', 'products', 'events'];
-    if (path.startsWith('/_resolve'))
-        return { indices: names.map((name) => ({ name })), aliases: [{ name: 'logs-current' }], data_streams: [{ name: 'metrics' }] };
-    if (path.includes('_pit')) return { id: 'sample' };
-    if (path.endsWith('_mapping'))
-        return {
-            sample: { mappings: { properties: { service: { type: 'keyword' }, latency: { type: 'long' }, status: { type: 'integer' } } } },
-        };
-    if (path.endsWith('_settings')) return { sample: { settings: { index: { number_of_shards: 1 } } } };
-    const start = Array.isArray(body?.search_after) ? Number(body.search_after[0]) + 1 : Number(body?.from ?? 0);
-    const hits = Array.from({ length: 125 }, (_, i) => ({
-        _id: String(i + 1),
-        _index: 'logs-production',
-        _source: { service: ['billing', 'api', 'search'][i % 3], latency: (i * 17) % 300, status: i % 7 ? 200 : 503 },
-        sort: [i],
-    }));
-    return {
-        took: 3,
-        hits: { total: { value: hits.length, relation: 'eq' }, hits: hits.slice(start, start + Number(body?.size ?? 50)) },
-        ...(body?.aggs ? { aggregations: { services: { buckets: [{ key: 'api', doc_count: 42 }] } } } : {}),
-    };
-}

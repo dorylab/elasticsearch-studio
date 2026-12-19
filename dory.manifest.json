@@ -3,7 +3,7 @@
     "apiVersion": 2,
     "id": "dory.elasticsearch-studio",
     "name": "Elasticsearch Studio",
-    "version": "0.1.0",
+    "version": "0.2.1",
     "publisher": "dory",
     "type": "datasource",
     "driver": {
@@ -139,7 +139,15 @@
             "getSettings",
             "search",
             "nextPage",
-            "closeCursor"
+            "closeCursor",
+            "fieldCaps",
+            "clusterHealth",
+            "clusterNodes",
+            "clusterShards",
+            "compareSearch",
+            "explainHit",
+            "analyzeText",
+            "profileSearch"
         ]
     },
     "ui": {

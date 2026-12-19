@@ -1,32 +1,60 @@
-import { useEffect, useRef } from 'react';
-import { EditorView, basicSetup } from 'codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter } from '@codemirror/lint';
-export default function Editor({ value, onChange }: { value: string; onChange: (s: string) => void }) {
-    const mount = useRef<HTMLDivElement>(null);
-    const editor = useRef<EditorView | null>(null);
-    useEffect(() => {
-        const view = new EditorView({
-            parent: mount.current!,
-            extensions: [
-                basicSetup,
-                json(),
-                linter(jsonParseLinter()),
-                EditorView.lineWrapping,
-                EditorView.updateListener.of((u) => {
-                    if (u.docChanged) onChange(u.state.doc.toString());
-                }),
-            ],
-        });
-        editor.current = view;
-        return () => {
-            view.destroy();
-            editor.current = null;
-        };
-    }, [onChange]);
-    useEffect(() => {
-        const view = editor.current;
-        if (view && view.state.doc.toString() !== value) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
-    }, [value]);
-    return <div ref={mount} className="editor" />;
+import { useMessages } from '@getdory/app-ui';
+import { QueryEditor } from '@getdory/app-ui/monaco';
+import { messages } from './messages';
+
+const ops = [
+    'query',
+    'match',
+    'match_all',
+    'multi_match',
+    'simple_query_string',
+    'term',
+    'terms',
+    'range',
+    'bool',
+    'should',
+    'must',
+    'filter',
+    'must_not',
+    'exists',
+    'field',
+    'fields',
+    'aggs',
+    'date_histogram',
+    'histogram',
+    'size',
+    '_source',
+    'sort',
+    'track_total_hits',
+    'highlight',
+    'post_filter',
+    'min_score',
+    'gt',
+    'gte',
+    'lt',
+    'lte',
+    'sum',
+    'avg',
+    'min',
+    'max',
+    'cardinality',
+    'percentiles',
+];
+export default function Editor({
+    value,
+    onChange,
+    fields,
+    onRun,
+}: {
+    value: string;
+    onChange: (s: string) => void;
+    fields: string[];
+    onRun: () => void;
+}) {
+    const t = useMessages(messages);
+    return (
+        <div className="dsl-editor">
+            <QueryEditor ariaLabel={t.query} value={value} onChange={onChange} onRun={onRun} suggestions={[...fields, ...ops]} />
+        </div>
+    );
 }
