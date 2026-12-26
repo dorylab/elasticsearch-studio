@@ -15,6 +15,10 @@ export const features: Features = {
         'explainHit',
         'analyzeText',
         'profileSearch',
+        'getDocument',
+        'workWrite_insert',
+        'workWrite_update',
+        'workWrite_delete',
     ],
     capabilities: ['catalog.list', 'schema.read', 'data.scan'],
 };
