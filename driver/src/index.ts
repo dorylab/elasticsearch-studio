@@ -3,10 +3,10 @@ import { sample } from './sample';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
-import type { AppDriver, RemoteConfig, DriverConnection } from '@getdory/app-protocol';
+import type { AppDriver, RemoteConfig } from '@getdory/app-protocol';
 import { features } from './features';
 import { bounded, check, record, valid, timeout, resolveHost, failure, type Row } from './common';
-export { hello } from './features';
+import { defineDriver, type DriverOperations } from '@getdory/app-protocol/driver';
 
 const blocked = new Set([
     'script',
@@ -146,7 +146,7 @@ async function transport({ remote: o }: RemoteConfig) {
         }
     };
 }
-export const test: AppDriver<RemoteConfig>['test'] = async (config, signal) => {
+const probe: AppDriver<RemoteConfig>['test'] = async (config, signal) => {
     if (config.preview) return;
     const send = await transport(config);
     await send('POST', config.remote.index ? resource(config.remote.index) + '/_search' : '/_search', signal, {
@@ -156,7 +156,7 @@ export const test: AppDriver<RemoteConfig>['test'] = async (config, signal) => {
     });
 };
 type State = { id: string; body: ReturnType<typeof query>; after?: unknown[]; timer?: NodeJS.Timeout; busy?: boolean };
-export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Promise<DriverConnection> => {
+async function openSession(config: RemoteConfig, signal: AbortSignal): Promise<DriverOperations> {
     signal.throwIfAborted();
     const send = config.preview ? sample() : await transport(config);
     const cursors = new Map<string, State>();
@@ -375,4 +375,6 @@ export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Pro
             await Promise.all([...cursors.keys()].map(release));
         },
     };
-};
+}
+
+export const { hello, test, open } = defineDriver<RemoteConfig>({ features, open: openSession, test: probe });
