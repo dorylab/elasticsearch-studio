@@ -1,4 +1,4 @@
-import { documentOperation } from './documents';
+import { queryDocuments, documentOperation } from './documents';
 import { sample } from './sample';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -268,7 +268,23 @@ export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Pro
     }
     const mapping = (name: unknown, s: AbortSignal) => send('GET', resource(name) + '/_mapping', s);
     return {
-        capabilities: () => features,
+        capabilities: () => (config.preview ? { ...features, capabilities: ['catalog.list', 'schema.read', 'data.scan'] } : features),
+        query(args, signal) {
+            valid(!config.preview, 'FORBIDDEN');
+            return queryDocuments(args, send, signal);
+        },
+        insert(args, signal) {
+            valid(!config.preview, 'FORBIDDEN');
+            return documentOperation('insert', args, send, signal);
+        },
+        update(args, signal) {
+            valid(!config.preview, 'FORBIDDEN');
+            return documentOperation('update', args, send, signal);
+        },
+        delete(args, signal) {
+            valid(!config.preview, 'FORBIDDEN');
+            return documentOperation('delete', args, send, signal);
+        },
         async listTables(_, s) {
             return (await list(s)).resources.map((r) => r.name);
         },
@@ -294,12 +310,8 @@ export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Pro
             const rows: Row[] = out.hits.hits.slice(0, limit).map((hit) => hit._source ?? {});
             return bounded({ rows, nextOffset: offset + rows.length, hasMore: out.hits.hits.length > limit });
         },
-        async invoke({ method, args }, s, context) {
+        async invoke({ method, args }, s) {
             s.throwIfAborted();
-            if (method === 'getDocument' || method.startsWith('workWrite_') || method.startsWith('workVerify_')) {
-                valid(!config.preview, 'FORBIDDEN');
-                return documentOperation(method, args, send, s, context);
-            }
             switch (method) {
                 case 'listResources':
                     return list(s);

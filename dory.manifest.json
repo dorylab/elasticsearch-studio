@@ -3,7 +3,7 @@
     "apiVersion": 2,
     "id": "dory.elasticsearch-studio",
     "name": "Elasticsearch Studio",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "publisher": "dory",
     "type": "datasource",
     "driver": {
@@ -131,7 +131,11 @@
         "capabilities": [
             "catalog.list",
             "schema.read",
-            "data.scan"
+            "data.scan",
+            "data.query",
+            "data.insert",
+            "data.update",
+            "data.delete"
         ],
         "methods": [
             "listResources",
@@ -147,16 +151,9 @@
             "compareSearch",
             "explainHit",
             "analyzeText",
-            "profileSearch",
-            "getDocument",
-            "workWrite_insert",
-            "workWrite_update",
-            "workWrite_delete",
-            "workVerify_insert",
-            "workVerify_update",
-            "workVerify_delete"
+            "profileSearch"
         ],
-        "work": [
+        "reads": [
             {
                 "method": "listResources",
                 "description": "{} lists indices, aliases and data streams."
@@ -176,22 +173,6 @@
             {
                 "method": "analyzeText",
                 "description": "{index,field,text} tests tokenization."
-            },
-            {
-                "method": "getDocument",
-                "description": "{index,id} reads a document and version for conditional update/delete. Use an existing concrete index and string id."
-            },
-            {
-                "method": "workWrite_insert",
-                "description": "{index,id,document} inserts one new ID. document is plain JSON without _id. Use an existing concrete index and string id."
-            },
-            {
-                "method": "workWrite_update",
-                "description": "{index,id,version,patch} updates one document. patch contains plain JSON fields without _id. Use version from getDocument. Use an existing concrete index and string id."
-            },
-            {
-                "method": "workWrite_delete",
-                "description": "{index,id,version} deletes one document. Use version from getDocument. Use an existing concrete index and string id."
             }
         ]
     },
