@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { DriverInvocationContext } from '@getdory/app-protocol';
 import { check, record, valid, type Row } from './common';
 
@@ -20,13 +21,16 @@ function concurrency(version: unknown) {
 
 export async function documentOperation(method: string, args: Row, send: Send, signal: AbortSignal, context?: DriverInvocationContext) {
     signal.throwIfAborted();
-    if (method !== 'getDocument') valid(context?.workWrite === true, 'FORBIDDEN');
+    const verify = method.startsWith('workVerify_');
+    if (verify) {
+        valid(!context?.workWrite && ['workVerify_insert', 'workVerify_update', 'workVerify_delete'].includes(method), 'FORBIDDEN');
+    } else if (method !== 'getDocument') valid(context?.workWrite === true, 'FORBIDDEN');
     const extra =
-        method === 'workWrite_insert'
+        method === 'workWrite_insert' || method === 'workVerify_insert'
             ? ['document']
-            : method === 'workWrite_update'
+            : method === 'workWrite_update' || method === 'workVerify_update'
               ? ['version', 'patch']
-              : method === 'workWrite_delete'
+              : method === 'workWrite_delete' || method === 'workVerify_delete'
                 ? ['version']
                 : [];
     valid(Object.keys(args).every((key) => ['index', 'id', ...extra].includes(key)));
@@ -47,6 +51,23 @@ export async function documentOperation(method: string, args: Row, send: Send, s
     );
     signal.throwIfAborted();
     const path = '/' + index + '/_doc/' + id;
+    if (verify) {
+        // Realtime multi-get distinguishes a missing document from a failed shard or index.
+        const result = await send('POST', '/' + index + '/_mget', signal, { ids: [id] });
+        valid(Array.isArray(result.docs) && result.docs.length === 1);
+        const [doc] = result.docs;
+        valid(record(doc) && doc._id === id && doc._index === index && !doc.error && typeof doc.found === 'boolean');
+        if (method === 'workVerify_delete') return { verdict: doc.found ? 'mismatch' : 'matched' };
+        if (!doc.found) return { verdict: 'mismatch' };
+        valid(record(doc._source));
+        const expected = fields(method === 'workVerify_insert' ? args.document : args.patch);
+        // Update merges nested objects, while arrays are replaced as a unit.
+        const matches = (actual: unknown, value: unknown): boolean =>
+            record(value) && record(actual)
+                ? Object.entries(value).every(([key, child]) => Object.hasOwn(actual, key) && matches(actual[key], child))
+                : isDeepStrictEqual(actual, value);
+        return { verdict: matches(doc._source, expected) ? 'matched' : 'mismatch' };
+    }
     if (method === 'getDocument') {
         const result = await send('GET', path, signal);
         valid(result._index === index && result._id === id && result.found === true && record(result._source));

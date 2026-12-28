@@ -69,3 +69,17 @@ test('aliases, paths, unguarded mutations and oversized data never send a write'
     await expect(update({})).rejects.toThrow('INVALID_QUERY');
     expect(send.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1);
 });
+
+test('Work verifies the exact id without writing or returning the document', async () => {
+    const send = vi.fn<Send>();
+    const run = (method: string, result: object, data = {}) => {
+        send.mockResolvedValueOnce(resolved).mockResolvedValueOnce({ docs: [{ ...current, ...result }] });
+        return documentOperation(method, { ...args, ...data }, send, signal);
+    };
+    const found = { found: true, _source: { status: 'open' } };
+    expect(await run('workVerify_insert', found, { document: { status: 'open' } })).toEqual({ verdict: 'matched' });
+    expect(await run('workVerify_update', found, { patch: { status: 'paid' } })).toEqual({ verdict: 'mismatch' });
+    expect(await run('workVerify_delete', { found: false })).toEqual({ verdict: 'matched' });
+    await expect(run('workVerify_delete', { error: 'shard' })).rejects.toThrow();
+    expect(send.mock.calls.every(([, path]) => path === '/_resolve/index/orders' || path === '/orders/_mget')).toBe(true);
+});

@@ -296,7 +296,7 @@ export const open: AppDriver<RemoteConfig>['open'] = async (config, signal): Pro
         },
         async invoke({ method, args }, s, context) {
             s.throwIfAborted();
-            if (method === 'getDocument' || method.startsWith('workWrite_')) {
+            if (method === 'getDocument' || method.startsWith('workWrite_') || method.startsWith('workVerify_')) {
                 valid(!config.preview, 'FORBIDDEN');
                 return documentOperation(method, args, send, s, context);
             }
