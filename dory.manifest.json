@@ -3,7 +3,8 @@
     "apiVersion": 2,
     "id": "dory.elasticsearch-studio",
     "name": "Elasticsearch Studio",
-    "version": "0.5.0",
+    "version": "0.6.0",
+    "minHostVersion": "0.45.0",
     "publisher": "dory",
     "type": "datasource",
     "driver": {
@@ -151,7 +152,10 @@
             "compareSearch",
             "explainHit",
             "analyzeText",
-            "profileSearch"
+            "profileSearch",
+            "searchTable",
+            "aggregateTable",
+            "describeMetadata"
         ],
         "reads": [
             {
@@ -167,12 +171,20 @@
                 "description": "{index} lists field capabilities."
             },
             {
-                "method": "search",
-                "description": "{index,body:{query?,size?,sort?,_source?,aggs?}}. One Query DSL page, no scripts. Use a small size."
-            },
-            {
                 "method": "analyzeText",
                 "description": "{index,field,text} tests tokenization."
+            },
+            {
+                "method": "searchTable",
+                "description": "{index,body:{query?,sort?,_source?,size?},topK?} returns ranked document rows. Omit size for all matches. For explicit top K, set topK in both the tool and args. Use aggregateTable for totals."
+            },
+            {
+                "method": "aggregateTable",
+                "description": "{index,body:{query?,size:0,aggs:{...}}} returns scalar metrics or a bucket table with key, doc_count and named metrics. For terms, include all groups. No scripts."
+            },
+            {
+                "method": "describeMetadata",
+                "description": "{table:\"index\"} returns field metadata from mappings. Multi-index or incomplete mappings do not prove deletion."
             }
         ]
     },

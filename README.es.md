@@ -28,6 +28,12 @@ Para consultas, usa permisos de solo lectura en la base de datos y TLS. Habilita
 
 Selecciona un recurso y ejecuta los ejemplos en el editor correspondiente con Ctrl/Cmd + Enter. La imagen usa datos de ejemplo.
 
+### Work · Chart · Report · Knowledge
+
+Work usa `searchTable` para resultados ordenados y `aggregateTable` para métricas o un grupo de cubos con métricas. Ambos reciben `{index, body}`. Para los primeros K resultados, indica el mismo `topK` en la herramienta y el controlador. Los grupos omitidos, los recuentos inciertos y las cardinalidades aproximadas producen resultados parciales. Knowledge consulta `describeMetadata` por índice. Los alias y las asignaciones de varios índices tienen cobertura parcial.
+
+Requiere Dory 0.45.0 o posterior. Work comprueba la consulta y la versión del contenido entre páginas. Una actualización manual de una lectura repetible crea otra instantánea.
+
 **Query DSL**
 
 ```json
@@ -44,7 +50,7 @@ Selecciona un recurso y ejecuta los ejemplos en el editor correspondiente con Ct
 
 En `driver/src`, `defineDriver` lee las capacidades de `dory.manifest.json`, gestiona las conexiones y valida las solicitudes. El controlador ejecuta las operaciones de base de datos. Dory gestiona la aprobación y la verificación mediante una nueva lectura en Work.
 
-Usa Node.js 24 y npm. `vendor/` fija App Kit y el protocolo del controlador en la versión 1.1.0. Studio conserva la interfaz y el SDK del navegador 1.0.0 para el editor Monaco y la navegación lateral. La configuración de npm permite compartir el protocolo 1.1.0. Compila en la plataforma de destino. `npm run preview` usa datos de ejemplo. Pulsa Ctrl+C para salir. `npm run package` prepara un borrador de catálogo sin firma. La versión local tiene sus propios identificadores de aplicación y controlador.
+Usa Node.js 24 y npm. `vendor/` fija App Kit y el protocolo del controlador en la versión 1.2.0. Studio conserva la interfaz y el SDK del navegador 1.0.0 para el editor Monaco y la navegación lateral. La configuración de npm permite compartir el protocolo 1.2.0. Compila en la plataforma de destino. `npm run preview` usa datos de ejemplo. Pulsa Ctrl+C para salir. `npm run package` prepara un borrador de catálogo sin firma. La versión local tiene sus propios identificadores de aplicación y controlador.
 
 ```sh
 npm ci

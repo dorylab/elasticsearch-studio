@@ -1,4 +1,5 @@
 import type { DriverQueryPage, QueryParams } from '@getdory/app-protocol';
+import { requireCompleteSearch } from './analysis';
 import { check, record, valid, type Row } from './common';
 
 type Send = (method: string, path: string, signal: AbortSignal, body?: Row) => Promise<Row>;
@@ -68,14 +69,7 @@ export async function queryDocuments(args: QueryParams, send: Send, signal: Abor
         seq_no_primary_term: true,
         query: { bool: { filter } },
     });
-    valid(
-        result.timed_out === false &&
-            record(result._shards) &&
-            result._shards.failed === 0 &&
-            record(result.hits) &&
-            Array.isArray(result.hits.hits),
-    );
-    const hits: unknown[] = result.hits.hits;
+    const { hits } = requireCompleteSearch(result);
     return { rows: hits.slice(0, args.limit).map(row), hasMore: hits.length > args.limit };
 }
 

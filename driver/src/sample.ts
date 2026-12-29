@@ -200,6 +200,10 @@ function aggregate(rows: Row[], options: unknown): Row {
                 return [
                     name,
                     {
+                        ...(op === 'terms' && {
+                            doc_count_error_upper_bound: 0,
+                            sum_other_doc_count: buckets.slice(Number(spec.size ?? 200)).reduce((n, b) => n + b.doc_count, 0),
+                        }),
                         buckets: buckets
                             .sort((a, b) => (op === 'terms' ? b.doc_count - a.doc_count : Number(a.key) - Number(b.key)))
                             .slice(0, Number(spec.size ?? 200)),
@@ -362,6 +366,7 @@ export function sample() {
             : {};
         return {
             took: 3,
+            timed_out: false,
             _shards: { successful: 1, failed: 0, total: 1 },
             hits: { total: { value: entries.length, relation: 'eq' }, hits },
             ...(body.aggs || body.aggregations ? { aggregations } : {}),

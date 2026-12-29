@@ -1,3 +1,4 @@
+import { declaredMetadata, mappingFields, parseResponse, requireCompleteSearch, workSearch } from './analysis';
 import { queryDocuments, documentOperation } from './documents';
 import { sample } from './sample';
 import { randomUUID } from 'node:crypto';
@@ -126,7 +127,7 @@ async function transport({ remote: o }: RemoteConfig) {
                                     ),
                                 );
                             try {
-                                const out: unknown = JSON.parse(Buffer.concat(parts).toString());
+                                const out = parseResponse(Buffer.concat(parts).toString());
                                 if (Array.isArray(out) && path.startsWith('/_cat/')) return resolve({ rows: out });
                                 valid(record(out));
                                 resolve(out);
@@ -289,30 +290,33 @@ async function openSession(config: RemoteConfig, signal: AbortSignal): Promise<D
             return (await list(s)).resources.map((r) => r.name);
         },
         async describeTable({ table }, s) {
-            const data = await mapping(table, s);
-            const cols = new Map<string, string>();
-            function walk(props: unknown, prefix = '') {
-                if (record(props))
-                    for (const [k, v] of Object.entries(props))
-                        if (record(v)) {
-                            cols.set(prefix + k, String(v.type ?? 'object'));
-                            walk(v.properties, prefix + k + '.');
-                            walk(v.fields, prefix + k + '.');
-                        }
-            }
-            for (const v of Object.values(data)) if (record(v) && record(v.mappings)) walk(v.mappings.properties);
-            return Array.from(cols, ([name, type]) => ({ name, type }));
+            return mappingFields(await mapping(table, s), table).columns;
         },
         async scan({ table, columns, offset, limit }, s) {
             valid(offset + limit + 1 <= 10000);
             const out = await send('POST', resource(table) + '/_search', s, { from: offset, size: limit + 1, _source: columns });
-            valid(record(out.hits) && Array.isArray(out.hits.hits));
-            const rows: Row[] = out.hits.hits.slice(0, limit).map((hit) => hit._source ?? {});
-            return bounded({ rows, nextOffset: offset + rows.length, hasMore: out.hits.hits.length > limit });
+            const { hits, total } = requireCompleteSearch(out);
+            const rows = hits.slice(0, limit).map((hit) => {
+                valid(record(hit) && record(hit._source));
+                return hit._source;
+            });
+            const nextOffset = offset + rows.length;
+            const hasMore =
+                hits.length > limit ||
+                (record(total) && (total.relation !== 'eq' || (typeof total.value === 'number' && total.value > nextOffset)));
+            return bounded({ rows, nextOffset, hasMore });
         },
         async invoke({ method, args }, s) {
             s.throwIfAborted();
             switch (method) {
+                case 'describeMetadata':
+                    valid(typeof args.table === 'string');
+                    return declaredMetadata(await mapping(args.table, s), args.table);
+                case 'searchTable':
+                case 'aggregateTable':
+                    return workSearch(args, method, query(args.body), (request) =>
+                        send('POST', resource(args.index) + '/_search', s, request),
+                    );
                 case 'listResources':
                     return list(s);
                 case 'getMapping':

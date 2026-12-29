@@ -28,6 +28,12 @@ For browsing, grant read-only access at the database. Use TLS. Opt into private 
 
 Select a resource and run either example in the corresponding editor with Ctrl/Cmd + Enter. The screenshot shows the sample preview.
 
+### Work · Chart · Report · Knowledge
+
+Work uses `searchTable` for ranked hits and `aggregateTable` for metrics or one bucket group with named metrics. Both take `{index, body}`. For an explicit top K, set the same `topK` in the tool and driver arguments. Omitted buckets, count uncertainty and approximate cardinalities yield partial results. Knowledge uses `describeMetadata` with the index name. Alias and multi-index mappings have partial coverage.
+
+Requires Dory 0.45.0 or later. For stable tables, Work rechecks the query and content version across pages. A manual refresh on an eligible read creates a new snapshot.
+
 **Query DSL**
 
 ```json
@@ -44,7 +50,7 @@ Select a resource and run either example in the corresponding editor with Ctrl/C
 
 In `driver/src`, `defineDriver` reads capabilities from `dory.manifest.json` and manages the connection lifecycle and request validation. Implement database operations in the driver. Dory handles Work approvals and verification.
 
-Node.js 24 and npm. `vendor/` pins App Kit and the driver protocol at 1.1.0. Studio retains its 1.0.0 UI and browser SDK for the Monaco editor and sidebar navigation. The npm override makes both SDKs share the same protocol. Build on the target OS and architecture. `npm run preview` uses fixtures. Stop it with Ctrl+C. `npm run package` prepares an unsigned catalog draft. The local build has its own app and driver IDs.
+Node.js 24 and npm. `vendor/` pins App Kit and the driver protocol at 1.2.0. Studio retains its 1.0.0 UI and browser SDK for the Monaco editor and sidebar navigation. The npm override makes both SDKs share the same protocol. Build on the target OS and architecture. `npm run preview` uses fixtures. Stop it with Ctrl+C. `npm run package` prepares an unsigned catalog draft. The local build has its own app and driver IDs.
 
 ```sh
 npm ci

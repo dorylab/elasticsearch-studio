@@ -28,6 +28,12 @@ Dory 只读工作台，适用于 Elasticsearch 8 / 9。
 
 选择资源后，在相应编辑器中按 Ctrl/Cmd + Enter 运行下面的示例。截图来自样例数据预览。
 
+### Work · Chart · Report · Knowledge
+
+Work 使用 `searchTable` 读取排名命中，使用 `aggregateTable` 读取指标或一组带指标的聚合桶。两者均接收 `{index, body}`。明确要求前 K 项时，工具与驱动参数的 `topK` 应相同。遗漏分组、计数不确定或近似基数均标记为部分结果。Knowledge 通过 `describeMetadata` 读取索引字段，别名或多索引映射按部分覆盖处理。
+
+需要 Dory 0.45.0 或更高版本。跨页读取时 Work 会重新核对查询和内容版本。对可重跑的结果手动刷新会生成新快照。
+
 **Query DSL**
 
 ```json
@@ -44,7 +50,7 @@ Dory 只读工作台，适用于 Elasticsearch 8 / 9。
 
 `driver/src` 中的 `defineDriver` 从 `dory.manifest.json` 读取能力声明，统一管理连接生命周期和请求校验。驱动负责数据库操作，Work 审批与回读验证由宿主处理。
 
-使用 Node.js 24 和 npm。`vendor/` 固定 App Kit 和驱动协议为 1.1.0。Studio 保留了支持 Monaco 编辑器和侧栏导航的 1.0.0 界面库与浏览器 SDK，通过 npm overrides 共用 1.1.0 协议。请在目标系统和架构上构建。`npm run preview` 使用样例数据，按 Ctrl+C 退出。`npm run package` 生成未签名的目录草稿。本地安装包使用独立的应用和驱动 ID。
+使用 Node.js 24 和 npm。`vendor/` 固定 App Kit 和驱动协议为 1.2.0。Studio 保留了支持 Monaco 编辑器和侧栏导航的 1.0.0 界面库与浏览器 SDK，通过 npm overrides 共用 1.2.0 协议。请在目标系统和架构上构建。`npm run preview` 使用样例数据，按 Ctrl+C 退出。`npm run package` 生成未签名的目录草稿。本地安装包使用独立的应用和驱动 ID。
 
 ```sh
 npm ci
